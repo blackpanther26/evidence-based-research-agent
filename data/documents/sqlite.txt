@@ -1,0 +1,7 @@
+SQLite is an embedded relational database management system. It runs within the application process and does not require a separate database server.
+
+SQLite typically stores a database in a single file. It supports SQL and ACID transactions.
+
+SQLite permits multiple simultaneous readers, but only one write transaction at a time. Write-ahead logging can allow readers and a writer to operate concurrently.
+
+SQLite is commonly used in mobile applications, local storage, embedded systems and small applications.

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from groq import Groq
 
 from app.schemas import ResearchInput, Claim
-
+from app.model_adapter import call_with_retry
 
 SYSTEM_PROMPT = """
 You are an evidence extraction assistant.
@@ -33,27 +33,29 @@ def extract_claim(
 ) -> Claim:
 
     # Constrained decoding
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT,
+    response = call_with_retry(
+        lambda: client.chat.completions.create(
+            model=model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": SYSTEM_PROMPT,
+                },
+                {
+                    "role": "user",
+                    "content": request.model_dump_json(),
+                },
+            ],
+            temperature=0.2,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "claim",
+                    "strict": True,
+                    "schema": Claim.model_json_schema(),
+                },
             },
-            {
-                "role": "user",
-                "content": request.model_dump_json(),
-            },
-        ],
-        temperature=0.2,
-        response_format={
-            "type": "json_schema",
-            "json_schema": {
-                "name": "claim",
-                "strict": True,
-                "schema": Claim.model_json_schema(),
-            },
-        },
+        )
     )
 
     choice = response.choices[0]

@@ -27,3 +27,34 @@
 
 ### Next action
 Improve model adapter reliability and prepare document ingestion foundations on Day 2.
+
+## Day 2 — December 7, 2026
+
+### Concepts studied
+- Structured output failures and recovery.
+- HTTP timeouts and bounded retries.
+- Retry amplification and exponential backoff.
+- Exception inheritance and propagation.
+- Dependency injection, mocking and parameterized tests.
+- RAG architecture: indexing and querying.
+- Document chunking, overlap and source provenance.
+- Character offsets and cross-field Pydantic validation.
+
+### Practical implementation
+- Created a reusable model adapter with a two-attempt retry budget.
+- Integrated retry handling into the existing claim extractor.
+- Implemented offline tests for transient and non-retryable failures.
+- Tested invalid structured output and insufficient-evidence responses.
+- Implemented Document and Chunk schemas.
+- Prepared three sample source documents.
+
+### Independent practice
+- Increased the retry budget temporarily and observed the expected test failure.
+- Identified the distinction between schema validity and source correspondence.
+
+### Remaining understanding gaps
+- Reinforce cross-document validation during ingestion.
+- Continue developing independent mocking and debugging skills.
+
+### Test results
+- 22 tests passed in 0.96 seconds.

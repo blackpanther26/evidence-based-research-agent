@@ -1,6 +1,7 @@
 
 import json
 from unittest.mock import Mock
+import pytest
 
 from pydantic_core import ValidationError
 
@@ -74,12 +75,53 @@ def test_extract_claim_rejects_invalid_response():
         passage="SQLite supports ACID transactions.",
     )
 
-    try:
+    with pytest.raises(ValidationError):
         extract_claim(
             request,
             client,
             "test-model",
         )
-        assert False, "Expected ValidationError was not raised"
-    except Exception as e:
-        assert isinstance(e, ValueError) or isinstance(e, ValidationError)
+
+    client.chat.completions.create.assert_called_once()
+
+
+def test_insufficient_evidence():
+    client = Mock()
+
+    fake_response = {
+        "answer": "",
+        "source_id": "doc_001",
+        "quote": "",
+        "status": "insufficient_evidence",
+    }
+
+    response = Mock()
+    choice = Mock()
+
+    choice.finish_reason = "stop"
+    choice.message.content = json.dumps(fake_response)
+
+    response.choices = [choice]
+
+    client.chat.completions.create.return_value = response
+
+    request = ResearchInput(
+        question="Does SQLite support GPU acceleration?",
+        source_id="doc_001",
+        passage="SQLite supports ACID transactions.",
+    )
+
+    claim = extract_claim(
+        request,
+        client,
+        "test-model",
+    )
+
+    assert isinstance(claim, Claim)
+    assert claim.status == "insufficient_evidence"
+    assert claim.source_id == request.source_id
+    assert claim.answer == ""
+    assert claim.quote == ""
+
+    client.chat.completions.create.assert_called_once()
+

@@ -1,0 +1,7 @@
+PostgreSQL is an open-source object-relational database management system. It follows a client-server architecture.
+
+PostgreSQL uses multiversion concurrency control to manage concurrent transactions. Multiple transactions can perform writes concurrently, subject to locking and transaction conflicts.
+
+PostgreSQL supports ACID transactions, relational constraints, indexes and complex SQL queries. It also supports JSON data through JSON and JSONB data types.
+
+PostgreSQL is commonly used in web applications, enterprise systems and applications requiring sophisticated database queries.
