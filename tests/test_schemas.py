@@ -2,8 +2,7 @@
 import pytest
 
 from pydantic import ValidationError
-from app.schemas import Chunk, Claim, Document
-
+from app.schemas import Chunk, Claim, Document, ResearchInput
 
 def test_valid_claim():
     claim = Claim(
@@ -85,4 +84,52 @@ def test_invalid_chunk_offsets(start_char, end_char):
             text="stores",
             start_char=start_char,
             end_char=end_char
+        )
+
+@pytest.mark.parametrize(
+    "field",
+    ["question", "source_id", "passage"]
+)
+@pytest.mark.parametrize("value", ["", "   "])
+def test_research_input_rejects_blank_fields(field, value):
+    data = {
+        "question": "Does SQLite support transactions?",
+        "source_id": "doc_001",
+        "passage": "SQLite supports ACID transactions.",
+    }
+
+    data[field] = value
+
+    with pytest.raises(ValidationError):
+        ResearchInput(**data)
+
+@pytest.mark.parametrize(
+    "status,answer,quote",
+    [
+        ("answered", "", "Valid quote"),
+        ("answered", "   ", "Valid quote"),
+        ("answered", "Valid answer", ""),
+        ("answered", "Valid answer", "   "),
+        ("insufficient_evidence", "Valid answer", ""),
+        ("insufficient_evidence", "", "Valid quote"),
+        ("insufficient_evidence", "   ", ""),
+    ]
+)
+def test_claim_rejects_inconsistent_fields(status, answer, quote):
+    with pytest.raises(ValidationError):
+        Claim(
+            answer=answer,
+            source_id="doc_001",
+            quote=quote,
+            status=status,
+        )
+
+@pytest.mark.parametrize("source_id", ["", "   "])
+def test_claim_rejects_blank_source_id(source_id):
+    with pytest.raises(ValidationError):
+        Claim(
+            answer="Valid answer",
+            source_id=source_id,
+            quote="Valid quote",
+            status="answered",
         )

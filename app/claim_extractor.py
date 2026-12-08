@@ -58,6 +58,9 @@ def extract_claim(
         )
     )
 
+    if not response.choices:
+        raise ValueError("Model returned no choices")
+
     choice = response.choices[0]
 
     if choice.finish_reason != "stop":
@@ -67,7 +70,7 @@ def extract_claim(
 
     raw_output = choice.message.content
 
-    if not raw_output:
+    if raw_output is None or not raw_output.strip():
         raise ValueError("Empty model response")
 
     return Claim.model_validate_json(raw_output)

@@ -5,6 +5,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    field_validator,
     model_validator,
 )
 
@@ -18,6 +19,13 @@ class ResearchInput(BaseModel):
     source_id: str
     passage: str
 
+    @field_validator("question", "source_id", "passage")
+    @classmethod
+    def validate_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Value must not be blank")
+
+        return value
 
 class Claim(BaseModel):
     model_config = ConfigDict(
@@ -32,7 +40,34 @@ class Claim(BaseModel):
         "answered",
         "insufficient_evidence"
     ]
-    
+
+    @model_validator(mode="after")
+    def validate_consistency(self):
+
+        if not self.source_id.strip():
+            raise ValueError("Source ID must not be blank")
+
+        if self.status == "answered":
+
+            if not self.answer.strip():
+                raise ValueError(
+                    "Answered claim requires a nonblank answer"
+                )
+
+            if not self.quote.strip():
+                raise ValueError(
+                    "Answered claim requires a nonblank quote"
+                )
+
+        elif self.status == "insufficient_evidence":
+
+            if self.answer != "" or self.quote != "":
+                raise ValueError(
+                    "Insufficient evidence requires empty answer and quote"
+                )
+
+        return self
+
 class Document(BaseModel):
     model_config = ConfigDict(
         strict=True,
@@ -43,6 +78,13 @@ class Document(BaseModel):
     filename: str = Field(min_length=1)
     text: str = Field(min_length=1)
 
+    @field_validator("document_id", "filename", "text")
+    @classmethod
+    def validate_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Value must not be blank")
+
+        return value
 
 class Chunk(BaseModel):
     model_config = ConfigDict(
@@ -56,6 +98,14 @@ class Chunk(BaseModel):
 
     start_char: int = Field(ge=0)
     end_char: int = Field(gt=0)
+
+    @field_validator("chunk_id", "document_id", "text")
+    @classmethod
+    def validate_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Value must not be blank")
+
+        return value
 
     @model_validator(mode="after")
     def validate_offsets(self):
@@ -71,3 +121,12 @@ class Chunk(BaseModel):
             )
 
         return self
+
+class RetrievalResult(BaseModel):
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+    )
+
+    chunk: Chunk
+    score: float = Field(allow_inf_nan=False)
