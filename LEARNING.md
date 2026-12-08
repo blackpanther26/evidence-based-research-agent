@@ -58,3 +58,32 @@ Improve model adapter reliability and prepare document ingestion foundations on 
 
 ### Test results
 - 22 tests passed in 0.96 seconds.
+
+## Day 3 — December 8, 2026
+
+### Concepts covered
+- Dense embeddings and semantic similarity.
+- RAG indexing and querying phases.
+- BM25, IDF, term-frequency saturation and length normalization.
+- Deterministic hashing and source identity.
+- Local and relational schema invariants.
+- Provenance-preserving chunking.
+- Defensive copying and index consistency.
+- Regression and integration testing.
+
+### Practical implementation
+- Hardened schema and model response validation.
+- Implemented UTF-8 document ingestion.
+- Generated deterministic document and chunk identifiers.
+- Implemented overlapping character-based chunking.
+- Implemented reusable BM25 retrieval.
+- Successfully executed live single-passage RAG using Groq.
+
+### Verified results
+- 87 tests passed in 1.00 seconds, reported local run.
+- Three source documents containing 1,555 characters loaded successfully.
+- Live SQLite claim returned a matching source ID and exact supporting quotation.
+- Unrelated query returned no retrieval results.
+
+### Next action
+Implement a typed structured-generation adapter, research planning and an end-to-end multi-passage research pipeline.
