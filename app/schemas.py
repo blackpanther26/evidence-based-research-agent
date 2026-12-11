@@ -71,7 +71,8 @@ class Claim(BaseModel):
 class Document(BaseModel):
     model_config = ConfigDict(
         strict=True,
-        extra="forbid"
+        extra="forbid",
+        frozen=True,
     )
 
     document_id: str = Field(min_length=1)
@@ -89,7 +90,8 @@ class Document(BaseModel):
 class Chunk(BaseModel):
     model_config = ConfigDict(
         strict=True,
-        extra="forbid"
+        extra="forbid",
+        frozen=True,
     )
 
     chunk_id: str = Field(min_length=1)

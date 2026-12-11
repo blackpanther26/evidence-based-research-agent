@@ -2,7 +2,7 @@ import pytest
 
 from app.schemas import Chunk
 from app.retriever import BM25Retriever, tokenize
-
+from pydantic import ValidationError
 
 def make_chunk(chunk_id: str, text: str) -> Chunk:
     return Chunk(
@@ -136,15 +136,35 @@ def test_index_isolated_from_mutation(chunks):
 
     original_text = chunks[0].text
 
-    chunks[0].text = "Modified text"
+    with pytest.raises(
+        ValidationError,
+        match="frozen_instance",
+    ):
+        chunks[0].text = "Modified text"
 
     results = retriever.search("SQLite")
 
     assert results[0].chunk.text == original_text
 
-    results[0].chunk.text = "Another modification"
+    with pytest.raises(
+        ValidationError,
+        match="frozen_instance",
+    ):
+        results[0].chunk.text = "Another modification"
 
     assert (
         retriever.search("SQLite")[0].chunk.text
         == original_text
     )
+
+def test_retriever_owns_chunk_copies(chunks):
+    retriever = BM25Retriever(chunks)
+
+    first = retriever.search("SQLite")[0].chunk
+    second = retriever.search("SQLite")[0].chunk
+
+    assert first == chunks[0]
+    assert first is not chunks[0]
+
+    assert first == second
+    assert first is not second

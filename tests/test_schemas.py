@@ -133,3 +133,49 @@ def test_claim_rejects_blank_source_id(source_id):
             quote="Valid quote",
             status="answered",
         )
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("document_id", "different_id"),
+        ("filename", "different.txt"),
+        ("text", "Modified content"),
+    ],
+)
+def test_document_is_immutable(field, value):
+    document = Document(
+        document_id="doc_001",
+        filename="sqlite.txt",
+        text="SQLite stores data.",
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="frozen_instance",
+    ):
+        setattr(document, field, value)
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("chunk_id", "different_id"),
+        ("document_id", "different_document"),
+        ("text", "banana"),
+        ("start_char", 8),
+        ("end_char", 14),
+    ],
+)
+def test_chunk_is_immutable(field, value):
+    chunk = Chunk(
+        chunk_id="doc_001:7:13",
+        document_id="doc_001",
+        text="stores",
+        start_char=7,
+        end_char=13,
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="frozen_instance",
+    ):
+        setattr(chunk, field, value)
