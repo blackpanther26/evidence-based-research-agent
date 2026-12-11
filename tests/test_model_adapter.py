@@ -6,7 +6,124 @@ import pytest
 
 from groq import APITimeoutError, APIStatusError
 
-from app.model_adapter import call_with_retry
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from app.model_adapter import (
+    call_with_retry,
+    GroqAdapter,
+    LLMRequestError,
+    LLMResponseError,
+)
+
+class SampleOutput(BaseModel):
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+    )
+
+    value: int
+
+def make_model_client(
+    content,
+    finish_reason="stop",
+):
+    client = Mock()
+
+    choice = Mock()
+    choice.finish_reason = finish_reason
+    choice.message.content = content
+
+    client.chat.completions.create.return_value.choices = [
+        choice
+    ]
+
+    return client
+
+def test_adapter_generates_structured_output():
+    client = make_model_client('{"value": 42}')
+
+    adapter = GroqAdapter(
+        client=client,
+        model="test-model",
+    )
+
+    result = adapter.generate(
+        system_prompt="Return an integer.",
+        user_prompt="Return 42.",
+        schema=SampleOutput,
+    )
+
+    assert isinstance(result, SampleOutput)
+    assert result.value == 42
+
+    client.chat.completions.create.assert_called_once()
+
+    kwargs = client.chat.completions.create.call_args.kwargs
+
+    assert kwargs["model"] == "test-model"
+    assert kwargs["temperature"] == 0.2
+
+    assert kwargs["response_format"]["json_schema"]["schema"] == (
+        SampleOutput.model_json_schema()
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"value": "42"}',
+        '{"value":',
+        '{"wrong_field": 42}',
+    ],
+)
+def test_adapter_rejects_invalid_output(content):
+    client = make_model_client(content)
+
+    adapter = GroqAdapter(client, "test-model")
+
+    with pytest.raises(LLMResponseError) as exc:
+        adapter.generate(
+            system_prompt="Return an integer.",
+            user_prompt="Return 42.",
+            schema=SampleOutput,
+        )
+
+    assert isinstance(
+        exc.value.__cause__,
+        ValidationError,
+    )
+
+    client.chat.completions.create.assert_called_once()
+
+
+def test_adapter_wraps_request_failure():
+    client = Mock()
+
+    timeout = APITimeoutError(
+        request=httpx.Request(
+            "POST",
+            "https://example.com",
+        )
+    )
+
+    client.chat.completions.create.side_effect = timeout
+
+    adapter = GroqAdapter(client, "test-model")
+
+    with patch("app.model_adapter.time.sleep"):
+        with pytest.raises(LLMRequestError) as exc:
+            adapter.generate(
+                system_prompt="Return an integer.",
+                user_prompt="Return 42.",
+                schema=SampleOutput,
+            )
+
+    assert exc.value.__cause__ is timeout
+
+    assert (
+        client.chat.completions.create.call_count == 2
+    )
+
 
 def make_status_error(status_code: int):
     response = httpx.Response(

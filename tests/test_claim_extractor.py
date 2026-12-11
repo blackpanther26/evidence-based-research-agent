@@ -3,10 +3,13 @@ import json
 from unittest.mock import Mock
 import pytest
 
-from pydantic_core import ValidationError
+from app.model_adapter import (
+    GroqAdapter,
+    LLMResponseError,
+)
 
 from app.schemas import ResearchInput, Claim
-from app.claim_extractor import extract_claim
+from app.claim_extractor import SYSTEM_PROMPT, extract_claim
 
 
 def test_extract_claim():
@@ -36,11 +39,9 @@ def test_extract_claim():
         passage="SQLite supports ACID transactions.",
     )
 
-    claim = extract_claim(
-        request,
-        client,
-        "test-model",
-    )
+    llm = GroqAdapter(client, "test-model")
+
+    claim = extract_claim(request, llm)
 
     assert isinstance(claim, Claim)
     assert claim.status == "answered"
@@ -75,12 +76,10 @@ def test_extract_claim_rejects_invalid_response():
         passage="SQLite supports ACID transactions.",
     )
 
-    with pytest.raises(ValidationError):
-        extract_claim(
-            request,
-            client,
-            "test-model",
-        )
+    llm = GroqAdapter(client, "test-model")
+
+    with pytest.raises(LLMResponseError):
+        extract_claim(request, llm)
 
     client.chat.completions.create.assert_called_once()
 
@@ -111,11 +110,8 @@ def test_insufficient_evidence():
         passage="SQLite supports ACID transactions.",
     )
 
-    claim = extract_claim(
-        request,
-        client,
-        "test-model",
-    )
+    llm = GroqAdapter(client, "test-model")
+    claim = extract_claim(request, llm)
 
     assert isinstance(claim, Claim)
     assert claim.status == "insufficient_evidence"
@@ -139,8 +135,10 @@ def test_extract_claim_rejects_empty_choices():
         passage="SQLite supports ACID transactions.",
     )
 
-    with pytest.raises(ValueError, match="no choices"):
-        extract_claim(request, client, "test-model")
+    llm = GroqAdapter(client, "test-model")
+
+    with pytest.raises(LLMResponseError, match="no choices"):
+        extract_claim(request, llm )
 
     client.chat.completions.create.assert_called_once()
 
@@ -151,7 +149,7 @@ def test_extract_claim_rejects_empty_choices():
         ("stop", "", "Empty model response"),
         ("stop", "   ", "Empty model response"),
         ("length", '{"answer":', "Incomplete generation"),
-        ("stop", '{"answer":', "Invalid JSON"),
+        ("stop", '{"answer":', "schema validation"),
     ]
 )
 def test_extract_claim_rejects_bad_output(
@@ -174,7 +172,40 @@ def test_extract_claim_rejects_bad_output(
         passage="SQLite supports ACID transactions.",
     )
 
-    with pytest.raises(ValueError, match=error_message):
-        extract_claim(request, client, "test-model")
+    llm = GroqAdapter(client, "test-model")
+
+    with pytest.raises(
+        LLMResponseError,
+        match=error_message,
+    ):
+        extract_claim(request, llm)
 
     client.chat.completions.create.assert_called_once()
+
+def test_extract_claim_delegates_to_llm():
+
+    request = ResearchInput(
+        question="Does SQLite support transactions?",
+        source_id="doc_001",
+        passage="SQLite supports transactions.",
+    )
+
+    expected = Claim(
+        answer="Yes.",
+        source_id="doc_001",
+        quote="SQLite supports transactions.",
+        status="answered",
+    )
+
+    llm = Mock()
+    llm.generate.return_value = expected
+
+    result = extract_claim(request, llm)
+
+    assert result == expected
+
+    llm.generate.assert_called_once_with(
+        system_prompt=SYSTEM_PROMPT,
+        user_prompt=request.model_dump_json(),
+        schema=Claim,
+    )

@@ -1,11 +1,13 @@
+from app.config import load_settings
 
-import os
-
-from dotenv import load_dotenv
-from groq import Groq
+from app.model_adapter import (
+    StructuredLLM,
+    GroqAdapter,
+    create_groq_client,
+)
 
 from app.schemas import ResearchInput, Claim
-from app.model_adapter import call_with_retry
+from app.model_adapter import StructuredLLM, GroqAdapter
 
 SYSTEM_PROMPT = """
 You are an evidence extraction assistant.
@@ -28,62 +30,20 @@ Return data matching the provided JSON schema.
 
 def extract_claim(
     request: ResearchInput,
-    client: Groq,
-    model: str
+    llm: StructuredLLM,
 ) -> Claim:
 
-    # Constrained decoding
-    response = call_with_retry(
-        lambda: client.chat.completions.create(
-            model=model,
-            messages=[
-                {
-                    "role": "system",
-                    "content": SYSTEM_PROMPT,
-                },
-                {
-                    "role": "user",
-                    "content": request.model_dump_json(),
-                },
-            ],
-            temperature=0.2,
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "claim",
-                    "strict": True,
-                    "schema": Claim.model_json_schema(),
-                },
-            },
-        )
+    return llm.generate(
+        system_prompt=SYSTEM_PROMPT,
+        user_prompt=request.model_dump_json(),
+        schema=Claim,
     )
-
-    if not response.choices:
-        raise ValueError("Model returned no choices")
-
-    choice = response.choices[0]
-
-    if choice.finish_reason != "stop":
-        raise ValueError(
-            f"Incomplete generation: {choice.finish_reason}"
-        )
-
-    raw_output = choice.message.content
-
-    if raw_output is None or not raw_output.strip():
-        raise ValueError("Empty model response")
-
-    return Claim.model_validate_json(raw_output)
 
 
 if __name__ == "__main__":
-    load_dotenv()
+    settings = load_settings()
 
-    client = Groq(
-        api_key=os.environ["GROQ_API_KEY"],
-        timeout=30.0,
-        max_retries=0,
-    )
+    client = create_groq_client(settings)
 
     request = ResearchInput(
         question="Does SQLite support concurrent writes?",
@@ -95,10 +55,11 @@ if __name__ == "__main__":
         ),
     )
 
-    claim = extract_claim(
-        request,
-        client,
-        os.environ["GROQ_MODEL"]
+    llm = GroqAdapter(
+        client=client,
+        model=settings.groq_model,
     )
+
+    claim = extract_claim(request, llm)
 
     print(claim.model_dump_json(indent=2))

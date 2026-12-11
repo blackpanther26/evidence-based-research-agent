@@ -6,7 +6,7 @@ from app.chunking import chunk_documents
 from app.retriever import BM25Retriever
 from app.schemas import ResearchInput
 from app.claim_extractor import extract_claim
-
+from app.model_adapter import GroqAdapter
 
 def test_retrieval_to_claim_pipeline(tmp_path):
     passage = "SQLite permits only one writer at a time."
@@ -46,7 +46,8 @@ def test_retrieval_to_claim_pipeline(tmp_path):
         choice
     ]
 
-    claim = extract_claim(request, client, "test-model")
+    llm = GroqAdapter(client, "test-model")
+    claim = extract_claim(request, llm)
 
     assert claim.status == "answered"
     assert claim.source_id == chunk.chunk_id

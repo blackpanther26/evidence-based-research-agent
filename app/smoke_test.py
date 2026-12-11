@@ -1,40 +1,42 @@
-
-import os
 import time
 
-from dotenv import load_dotenv
-from groq import Groq
+from app.config import load_settings
+from app.model_adapter import create_groq_client
 
-load_dotenv()
 
-client = Groq(
-    api_key=os.environ["GROQ_API_KEY"],
-    timeout=30.0,
-    max_retries=0,
-)
+def main():
 
-start = time.perf_counter()
+    settings = load_settings()
+    client = create_groq_client(settings)
 
-response = client.chat.completions.create(
-    model=os.environ["GROQ_MODEL"],
-    messages=[
-        {
-            "role": "system",
-            "content": "You are a precise technical assistant."
-        },
-        {
-            "role": "user",
-            "content": "Explain cosine similarity in two sentences."
-        }
-    ]
-)
+    start = time.perf_counter()
 
-elapsed = time.perf_counter() - start
+    response = client.chat.completions.create(
+        model=settings.groq_model,
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a precise technical assistant.",
+            },
+            {
+                "role": "user",
+                "content": (
+                    "Explain cosine similarity in two sentences."
+                ),
+            },
+        ],
+    )
 
-print("Response:")
-print(response.choices[0].message.content)
+    elapsed = time.perf_counter() - start
 
-print("\nToken usage:")
-print(response.usage)
+    print("Response:")
+    print(response.choices[0].message.content)
 
-print(f"\nLatency: {elapsed:.2f} seconds")
+    print("\nToken usage:")
+    print(response.usage)
+
+    print(f"\nLatency: {elapsed:.2f} seconds")
+
+
+if __name__ == "__main__":
+    main()

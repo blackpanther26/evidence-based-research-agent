@@ -1,17 +1,13 @@
 
-import os
+
 import time
 
-from dotenv import load_dotenv
-from groq import Groq
+from app.config import load_settings
+from app.model_adapter import create_groq_client
 
-load_dotenv()
 
-client = Groq(
-    api_key=os.environ["GROQ_API_KEY"],
-    timeout=30.0,
-    max_retries=0,
-)
+settings = load_settings()
+client = create_groq_client(settings)
 
 PASSAGE = """
 SQLite is an embedded relational database engine.
@@ -50,11 +46,11 @@ Return JSON only.
 """
 
 
-def run_experiment(system_prompt):
+def run_experiment(system_prompt, client, model):
     start = time.perf_counter()
 
     response = client.chat.completions.create(
-        model=os.environ["GROQ_MODEL"],
+        model=settings.groq_model,
         messages=[
             {
                 "role": "system",
@@ -78,13 +74,26 @@ def run_experiment(system_prompt):
     }
 
 
-for name, prompt in [
-    ("Baseline", BASELINE_PROMPT),
-    ("Engineered", ENGINEERED_PROMPT),
-]:
-    result = run_experiment(prompt)
+def main():
 
-    print(f"\n--- {name} ---")
-    print(result["output"])
-    print("Usage:", result["usage"])
-    print(f"Latency: {result['latency']:.2f}s")
+    settings = load_settings()
+    client = create_groq_client(settings)
+
+    for name, prompt in [
+        ("Baseline", BASELINE_PROMPT),
+        ("Engineered", ENGINEERED_PROMPT),
+    ]:
+        result = run_experiment(
+            prompt,
+            client,
+            settings.groq_model,
+        )
+
+        print(f"\n--- {name} ---")
+        print(result["output"])
+        print("Usage:", result["usage"])
+        print(f"Latency: {result['latency']:.2f}s")
+
+
+if __name__ == "__main__":
+    main()
