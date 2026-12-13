@@ -6,8 +6,6 @@ from app.config import load_settings
 from app.model_adapter import create_groq_client
 
 
-settings = load_settings()
-client = create_groq_client(settings)
 
 PASSAGE = """
 SQLite is an embedded relational database engine.
@@ -50,7 +48,7 @@ def run_experiment(system_prompt, client, model):
     start = time.perf_counter()
 
     response = client.chat.completions.create(
-        model=settings.groq_model,
+        model=model,
         messages=[
             {
                 "role": "system",

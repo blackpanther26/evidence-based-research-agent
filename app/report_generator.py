@@ -34,7 +34,7 @@ Return data matching the supplied JSON schema.
 """
 
 
-def generate_report( # where is evidence and llm coming from? they are not defined in this file, from which fucntion does evidence come from? and llm?
+def generate_report(
     question: str,
     evidence: EvidenceCollection,
     llm: StructuredLLM,
