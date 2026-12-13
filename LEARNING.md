@@ -87,3 +87,29 @@ Improve model adapter reliability and prepare document ingestion foundations on 
 
 ### Next action
 Implement a typed structured-generation adapter, research planning and an end-to-end multi-passage research pipeline.
+
+## Day 4 — December 9–13, 2026
+
+### Concepts covered
+- Agent loop versus fixed workflow; multi-query RAG orchestration.
+- Protocol, TypeVar, dependency inversion, configuration and composition root.
+- Atomic claims, nested structured outputs, explicit abstention and independent citation checks.
+- Offline unit/integration tests versus opt-in live tests and AI evaluations.
+
+### Practical implementation
+- Froze source records; added typed Groq adapter and centralized settings.
+- Implemented bounded planning, deduplicated evidence collection, report generation, citation verifier and CLI orchestration.
+- Added explicit research outcomes and controlled CLI handling of LLM failures.
+
+### Verified results
+- Reported local runs: 159 offline tests passed, 4 skipped (0.21 s); 4 live tests passed (4.49 s).
+- Live Atlas/Boreal comparison used both sources; unsupported pricing and database performance questions abstained.
+- SQLite/PostgreSQL comparison: 6 of 8 draft claims passed exact citation checks on a successful run; intermittent HTTP 400 json_validate_failed remains unresolved.
+- Final pipeline files and tests inspected on GitHub main.
+
+### Remaining understanding gaps
+- Independent mastery of typed interfaces, defensive copying and negative test design not established; reinforce with short exercises.
+- Citation integrity is not semantic support, atomicity or answer coverage.
+
+### Next action
+Day 5: classify generation failures, enforce run-level budgets, improve safe diagnostics and test recovery. Retain strict citation checks.
