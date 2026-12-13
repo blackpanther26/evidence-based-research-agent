@@ -1,0 +1,95 @@
+from pathlib import Path
+
+from app.config import load_settings
+from app.model_adapter import (
+    GroqAdapter,
+    create_groq_client,
+    LLMError
+)
+from app.ingestion import load_documents
+from app.chunking import chunk_documents
+from app.retriever import BM25Retriever
+from app.research import run_research
+
+
+def main():
+
+    directory = (
+        Path(__file__).resolve().parent.parent
+        / "data"
+        / "documents"
+    )
+
+    documents = load_documents(directory)
+    chunks = chunk_documents(documents)
+
+    retriever = BM25Retriever(chunks)
+
+    question = input("Research question: ").strip()
+
+    settings = load_settings()
+    client = create_groq_client(settings)
+
+    try:
+        llm = GroqAdapter(
+            client=client,
+            model=settings.groq_model,
+        )
+
+        result = run_research(
+            question,
+            retriever,
+            llm,
+        )
+
+    except LLMError as exc:
+        print("\nResearch execution failed.")
+        print("Reason:", str(exc))
+        return 1
+
+    finally:
+        client.close()
+
+    print("\nStatus:", result.status)
+
+    print("\nResearch plan:")
+
+    for query in result.plan.subquestions:
+        print("-", query)
+
+    print("\nRetrieved chunks:", len(result.evidence.chunks))
+
+    print("\nCitation-valid claims (semantic support unchecked):")
+
+    for claim in result.citation_valid_claims:
+
+        print("\n-", claim.statement)
+
+        for reference in claim.evidence:
+
+            print("  Source:", reference.source_id)
+            print("  Quote:", reference.quote)
+
+    print("\nRejected claims:")
+
+    for verdict in result.rejected_claims:
+
+        print("-", verdict.claim.statement)
+
+        for issue in verdict.issues:
+            print(" ", issue.source_id, issue.reason)
+
+    print("\nLimitations:")
+
+    if result.draft is None:
+        print("- No matching evidence was retrieved.")
+
+    else:
+        for limitation in result.draft.limitations:
+            print("- Model-reported:", limitation)
+
+    print("- Semantic support has not yet been verified.")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

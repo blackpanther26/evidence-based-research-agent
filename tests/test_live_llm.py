@@ -15,7 +15,10 @@ from app.schemas import (
 from app.planner import create_plan
 from app.evidence import EvidenceCollection
 from app.report_generator import generate_report
-
+from app.ingestion import load_documents
+from app.chunking import chunk_documents
+from app.retriever import BM25Retriever
+from app.research import run_research
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_LIVE_LLM") != "1",
@@ -127,3 +130,49 @@ def test_live_report_abstention(live_llm, evidence):
     assert draft.limitations
 
     print(draft.model_dump_json(indent=2))
+
+
+def test_live_research_pipeline(
+    live_llm,
+    tmp_path,
+):
+
+    (tmp_path / "atlas.txt").write_text(
+        "Atlas allows 7 retry attempts.",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "boreal.txt").write_text(
+        "Boreal allows 4 retry attempts.",
+        encoding="utf-8",
+    )
+
+    documents = load_documents(tmp_path)
+    chunks = chunk_documents(documents)
+
+    retriever = BM25Retriever(chunks)
+
+    result = run_research(
+        "Compare the retry limits of Atlas and Boreal.",
+        retriever,
+        live_llm,
+    )
+
+    assert result.status == "citations_passed"
+
+    assert result.citation_valid_claims
+    assert not result.rejected_claims
+
+    cited_ids = {
+        reference.source_id
+        for claim in result.citation_valid_claims
+        for reference in claim.evidence
+    }
+
+    assert cited_ids == {
+        chunk.chunk_id
+        for chunk in chunks
+    }
+
+    for claim in result.citation_valid_claims:
+        print(claim.model_dump_json(indent=2))
