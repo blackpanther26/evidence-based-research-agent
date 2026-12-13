@@ -45,6 +45,20 @@ def main():
     except LLMError as exc:
         print("\nResearch execution failed.")
         print("Reason:", str(exc))
+
+        cause = exc.__cause__
+
+        print("Exception type:", type(cause).__name__)
+        print("HTTP status:", getattr(cause, "status_code", None))
+
+        body = getattr(cause, "body", None)
+
+        if isinstance(body, dict):
+            error = body.get("error", body)
+
+            if isinstance(error, dict):
+                print("Error code:", error.get("code"))
+
         return 1
 
     finally:
