@@ -6,66 +6,57 @@ Build an evidence-grounded research agent that produces structured reports with 
 
 ## Deadline
 
-December 15, 2026 — Day 10.
+December 15, 2026 — Day 10 (unchanged; schedule behind plan).
 
 ## Current Progress
 
-Day 3 — Document ingestion, chunking, BM25 retrieval and single-passage RAG integration implemented.
+Day 4 — Working multi-source research prototype; fixed Python workflow and CLI. Final source review completed December 13, 2026 (main tree 172461cbae53ca48f863ce6a6f6b487cdff32ce9). Not production-ready.
 
 ## Completed
 
-- [x] Development environment and API configuration.
-- [x] Groq integration and structured claim extraction.
-- [x] Strict Pydantic schemas and consistency validation.
-- [x] Reusable retry helper and error handling.
-- [x] Document ingestion and deterministic document IDs.
-- [x] Provenance-preserving chunking and stable chunk IDs.
-- [x] BM25 indexing and retrieval.
-- [x] Defensive copying and deterministic ranking.
-- [x] Live RAG integration.
-- [x] Offline integration testing.
+- [x] Environment, Groq integration, strict Pydantic contracts and centralized settings.
+- [x] Typed structured-generation adapter, injected dependencies and bounded transport retries.
+- [x] Immutable source records, UTF-8 ingestion, deterministic IDs and provenance-preserving chunking.
+- [x] In-memory BM25 retrieval with deterministic ranking and defensive copying.
+- [x] Research planning and deduplicated multi-query evidence collection.
+- [x] Atomic-claim draft generation, explicit limitations and abstention.
+- [x] Independent exact source ID/quote verification and per-claim verdicts.
+- [x] End-to-end orchestration, CLI and controlled LLM failure handling.
+- [x] Offline integration and opt-in live LLM tests.
 
 ## Test Results
 
-- Last reported test run: 87 passed in 1.00 seconds.
-- Offline integration testing completed.
-- Live claim generation returned a matching source ID and exact supporting quotation.
-- Unrelated query returned no retrieval results.
+- Reported: 159 offline tests passed, 4 skipped (0.21 s); 4 live tests passed (4.49 s).
+- Live model: openai/gpt-oss-20b. Synthetic multi-source comparison and abstention passed.
+- SQLite/PostgreSQL comparison: 6/8 draft claims passed citation checks on a successful run; earlier HTTP 400 json_validate_failed and another request failure. Root cause unresolved.
+- Code inspected on GitHub; tests not independently rerun.
 
 ## Architecture Decisions
 
-- Python-first, flat modular architecture.
-- Groq as the initial LLM provider.
-- Strict Pydantic validation and schema-constrained generation.
-- Dependency injection for model clients.
-- Maximum two API attempts with a fixed one-second retry delay.
-- Response validation outside the retry boundary.
-- SHA-256 document identifiers derived from filename and content.
-- Chunk identifiers derived from document IDs and character offsets.
-- Default chunk size of 400 characters with 60-character overlap.
-- In-memory BM25 retrieval with deterministic ranking and defensive copying.
-- Incremental refactoring and offline testing using mocks.
+- Flat modular Python architecture; fixed workflow rather than autonomous agent.
+- StructuredLLM protocol and GroqAdapter; strict Pydantic validation, explicit error categories.
+- Two API attempts, one-second retry delay, 30-second client timeout, SDK retries disabled; no blanket HTTP 400 retry.
+- Frozen Document/Chunk; SHA-256 filename/content IDs and exact parent spans.
+- 400-character chunks, 60-character overlap; BM25 baseline.
+- 1–3 queries, top 3 per query; at most 9 unique chunks, query associations preserved.
+- Up to 8 draft claims, 1–3 references per claim, up to 3 model-reported limitations.
+- Reject any claim with an invalid reference; preserve draft and verdicts; citation validity is not semantic support.
+- Fast offline regressions plus opt-in live tests.
+- [Architecture board](https://app.excalidraw.com/s/VzgxSvxpxp/5xRohjAP7I8)
 
 ## Known Limitations
 
-- Single-passage, single-claim generation.
-- Provider-specific LLM integration.
-- No centralized configuration or research orchestration.
-- No enforced source correspondence or semantic evidence verification.
-- Mutable document identities.
-- Character-based chunking and lexical retrieval limitations.
-- No HTTP 429 recovery or agent execution budgets.
-- Limited security controls and observability.
-- Small, manually authored development corpus.
-- No formal AI evaluation.
-- No backend API, user interface or deployment.
+- Intermittent structured-generation failures; no run-level budget, regeneration policy or complete diagnostics.
+- Character chunk boundaries, lexical retrieval and planner drift; exact quotes sometimes rejected.
+- Semantic support, relevance, atomicity and contradiction resolution not enforced; model limitations unverified.
+- Mutable draft/verdict internals; trusted in-process contracts.
+- CLI handles LLM errors but not all input, configuration or ingestion errors; rejected quote diagnostics not yet printed.
+- Small corpus, no formal AI evaluation, safe input limits or production observability.
+- No backend API, UI, CI or deployment; README incomplete.
 
-## Next Milestone — Day 4
+## Next Milestone — Day 5
 
-- Reusable typed structured-generation adapter.
-- Centralized model configuration.
-- Application-level exception abstractions.
-- Structured research planning.
-- Atomic claim generation.
-- End-to-end multi-passage research pipeline.
-- Regression and integration testing.
+- Classify provider-generation vs request failures; bounded recovery without retry amplification.
+- Enforce call/token/time budgets and safe diagnostics; regression and live tests.
+- Preserve failure vs abstention and exact citation integrity.
+- Prioritize semantic verification, evaluation and a reproducible release; defer optional agent-loop expansion if deadline requires.
