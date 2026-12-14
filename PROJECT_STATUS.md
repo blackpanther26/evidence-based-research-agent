@@ -6,57 +6,59 @@ Build an evidence-grounded research agent that produces structured reports with 
 
 ## Deadline
 
-December 15, 2026 — Day 10 (unchanged; schedule behind plan).
+December 15, 2026 — Day 10.
 
 ## Current Progress
 
-Day 4 — Working multi-source research prototype; fixed Python workflow and CLI. Final source review completed December 13, 2026 (main tree 172461cbae53ca48f863ce6a6f6b487cdff32ce9). Not production-ready.
+Day 5 — Working multi-source research prototype with request limits, token tracking, cooperative deadlines and basic logging.
 
 ## Completed
 
-- [x] Environment, Groq integration, strict Pydantic contracts and centralized settings.
-- [x] Typed structured-generation adapter, injected dependencies and bounded transport retries.
-- [x] Immutable source records, UTF-8 ingestion, deterministic IDs and provenance-preserving chunking.
-- [x] In-memory BM25 retrieval with deterministic ranking and defensive copying.
+- [x] Groq integration, strict Pydantic contracts and centralized settings.
+- [x] Typed structured-generation adapter and dependency injection.
+- [x] Immutable source records, document ingestion and deterministic IDs.
+- [x] Provenance-preserving chunking and BM25 retrieval.
 - [x] Research planning and deduplicated multi-query evidence collection.
-- [x] Atomic-claim draft generation, explicit limitations and abstention.
-- [x] Independent exact source ID/quote verification and per-claim verdicts.
-- [x] End-to-end orchestration, CLI and controlled LLM failure handling.
-- [x] Offline integration and opt-in live LLM tests.
-
-## Test Results
-
-- Reported: 159 offline tests passed, 4 skipped (0.21 s); 4 live tests passed (4.49 s).
-- Live model: openai/gpt-oss-20b. Synthetic multi-source comparison and abstention passed.
-- SQLite/PostgreSQL comparison: 6/8 draft claims passed citation checks on a successful run; earlier HTTP 400 json_validate_failed and another request failure. Root cause unresolved.
-- Code inspected on GitHub; tests not independently rerun.
+- [x] Atomic-claim generation, explicit limitations and abstention.
+- [x] Exact source ID and quotation verification.
+- [x] End-to-end research orchestration and CLI.
+- [x] Bounded transport retries and API request limits.
+- [x] Completion-token limits and token usage tracking.
+- [x] Cooperative execution deadline and dynamic request timeouts.
+- [x] Generation-stage, retry and latency logging.
+- [x] Offline regression and opt-in live LLM tests.
 
 ## Architecture Decisions
 
-- Flat modular Python architecture; fixed workflow rather than autonomous agent.
-- StructuredLLM protocol and GroqAdapter; strict Pydantic validation, explicit error categories.
-- Two API attempts, one-second retry delay, 30-second client timeout, SDK retries disabled; no blanket HTTP 400 retry.
-- Frozen Document/Chunk; SHA-256 filename/content IDs and exact parent spans.
-- 400-character chunks, 60-character overlap; BM25 baseline.
-- 1–3 queries, top 3 per query; at most 9 unique chunks, query associations preserved.
-- Up to 8 draft claims, 1–3 references per claim, up to 3 model-reported limitations.
-- Reject any claim with an invalid reference; preserve draft and verdicts; citation validity is not semantic support.
-- Fast offline regressions plus opt-in live tests.
+- Flat modular Python architecture with a fixed research workflow.
+- StructuredLLM protocol and reusable GroqAdapter.
+- Strict structured outputs and local Pydantic validation.
+- Two attempts per logical generation, one-second retry delay and SDK retries disabled.
+- Fresh adapter per research run, with a maximum of six API attempts including retries.
+- Maximum 4,096 completion tokens per request.
+- Cooperative 90-second execution budget with request timeouts capped at 30 seconds.
+- Immutable Document and Chunk records with deterministic SHA-256 identifiers.
+- 400-character chunks, 60-character overlap and BM25 retrieval.
+- 1–3 research queries, top three results per query and at most nine unique chunks.
+- Up to eight draft claims, 1–3 references per claim and three model-reported limitations.
+- Independent citation verification; invalid references cause claim rejection.
+- Native tool calling deferred because the current workflow does not require it.
 - [Architecture board](https://app.excalidraw.com/s/VzgxSvxpxp/5xRohjAP7I8)
 
 ## Known Limitations
 
-- Intermittent structured-generation failures; no run-level budget, regeneration policy or complete diagnostics.
-- Character chunk boundaries, lexical retrieval and planner drift; exact quotes sometimes rejected.
-- Semantic support, relevance, atomicity and contradiction resolution not enforced; model limitations unverified.
-- Mutable draft/verdict internals; trusted in-process contracts.
-- CLI handles LLM errors but not all input, configuration or ingestion errors; rejected quote diagnostics not yet printed.
-- Small corpus, no formal AI evaluation, safe input limits or production observability.
-- No backend API, UI, CI or deployment; README incomplete.
+- Lexical retrieval, planner drift and chunk boundaries can affect evidence quality.
+- Semantic support, relevance and atomicity are not independently verified.
+- No strict cumulative token budget or comprehensive input-size limits.
+- Cooperative deadline does not guarantee hard wall-clock cancellation.
+- Failed requests may consume unreported tokens.
+- Comprehensive error handling and formal AI evaluation remain pending.
+- No backend API, browser UI, CI or deployment.
 
-## Next Milestone — Day 5
+## Next Milestone — Day 6
 
-- Classify provider-generation vs request failures; bounded recovery without retry amplification.
-- Enforce call/token/time budgets and safe diagnostics; regression and live tests.
-- Preserve failure vs abstention and exact citation integrity.
-- Prioritize semantic verification, evaluation and a reproducible release; defer optional agent-loop expansion if deadline requires.
+- Study Verification Gates and Guardrails.
+- Implement semantic verification separately from citation verification.
+- Introduce explicit semantic support verdicts.
+- Test unsupported claims, misleading evidence and prompt injection.
+- Preserve abstention, execution limits and regression coverage.
