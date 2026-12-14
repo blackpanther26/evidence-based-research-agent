@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
     reason="Live LLM tests are disabled by default",
 )
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def live_llm():
 
     settings = load_settings()

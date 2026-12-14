@@ -23,7 +23,8 @@ def test_extract_claim():
         "status": "answered",
     }
 
-    response = Mock()
+    response = Mock(usage=None)
+    response.usage = None
     choice = Mock()
 
     choice.finish_reason = "stop"
@@ -60,7 +61,7 @@ def test_extract_claim_rejects_invalid_response():
         "status": "maybe",  # Invalid status
     }
 
-    response = Mock()
+    response = Mock(usage=None)
     choice = Mock()
 
     choice.finish_reason = "stop"
@@ -94,7 +95,7 @@ def test_insufficient_evidence():
         "status": "insufficient_evidence",
     }
 
-    response = Mock()
+    response = Mock(usage=None)
     choice = Mock()
 
     choice.finish_reason = "stop"
@@ -124,7 +125,7 @@ def test_insufficient_evidence():
 def test_extract_claim_rejects_empty_choices():
     client = Mock()
 
-    response = Mock()
+    response = Mock(usage=None)
     response.choices = []
 
     client.chat.completions.create.return_value = response
@@ -161,7 +162,7 @@ def test_extract_claim_rejects_bad_output(
     choice.finish_reason = finish_reason
     choice.message.content = content
 
-    response = Mock()
+    response = Mock(usage=None)
     response.choices = [choice]
 
     client.chat.completions.create.return_value = response

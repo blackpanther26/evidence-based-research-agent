@@ -46,6 +46,7 @@ def test_retrieval_to_claim_pipeline(tmp_path):
         choice
     ]
 
+    client.chat.completions.create.return_value.usage = None
     llm = GroqAdapter(client, "test-model")
     claim = extract_claim(request, llm)
 

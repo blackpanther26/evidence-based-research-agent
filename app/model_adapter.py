@@ -1,6 +1,10 @@
 
 import time
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 from typing import Protocol, TypeVar
 
 from groq import Groq, APIConnectionError, APIStatusError
@@ -45,6 +49,11 @@ def call_with_retry(request):
             if attempt == MAX_ATTEMPTS - 1:
                 raise
 
+        logger.warning(
+            "Attempt %d failed. Retrying.",
+            attempt + 1,
+        )
+
         time.sleep(RETRY_DELAY)
 
 
@@ -76,10 +85,50 @@ class GroqAdapter:
         client: Groq,
         model: str,
         temperature: float = 0.2,
+        max_requests: int = 6,
     ):
         self._client = client
         self._model = model
         self._temperature = temperature
+
+        self._max_requests = max_requests
+        self._requests_made = 0
+
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self._deadline = time.monotonic() + 90.0
+
+    def _request(self, **kwargs):
+
+        remaining = self._deadline - time.monotonic()
+
+        if remaining <= 0:
+            raise LLMRequestError(
+                "Research time budget exhausted"
+            )
+
+        if self._requests_made >= self._max_requests:
+            raise LLMRequestError(
+                "Research request budget exhausted"
+            )
+
+        self._requests_made += 1
+
+        start = time.monotonic()
+
+        try:
+            return self._client.chat.completions.create(
+                **kwargs,
+                timeout=min(30.0, remaining),
+            )
+        finally:
+            logger.info(
+                "Model=%s attempt=%d latency=%.2fs",
+                self._model,
+                self._requests_made,
+                time.monotonic() - start,
+            )
+
 
     def generate(
         self,
@@ -89,9 +138,11 @@ class GroqAdapter:
         schema: type[T],
     ) -> T:
 
+        logger.info("Generating %s", schema.__name__)
+        
         try:
             response = call_with_retry(
-                lambda: self._client.chat.completions.create(
+                lambda: self._request(
                     model=self._model,
                     messages=[
                         {
@@ -104,6 +155,7 @@ class GroqAdapter:
                         },
                     ],
                     temperature=self._temperature,
+                    max_completion_tokens=4096, # provisional
                     response_format={
                         "type": "json_schema",
                         "json_schema": {
@@ -119,6 +171,10 @@ class GroqAdapter:
             raise LLMRequestError(
                 "Model request failed"
             ) from exc
+
+        if response.usage is not None:
+            self.prompt_tokens += response.usage.prompt_tokens
+            self.completion_tokens += response.usage.completion_tokens
 
         if not response.choices:
             raise LLMResponseError(

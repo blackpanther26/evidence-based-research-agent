@@ -37,6 +37,12 @@ def make_model_client(
         choice
     ]
 
+    usage = Mock()
+    usage.prompt_tokens = 100
+    usage.completion_tokens = 50
+
+    client.chat.completions.create.return_value.usage = usage
+
     return client
 
 def test_adapter_generates_structured_output():
@@ -62,6 +68,10 @@ def test_adapter_generates_structured_output():
 
     assert kwargs["model"] == "test-model"
     assert kwargs["temperature"] == 0.2
+
+    assert adapter.prompt_tokens == 100
+    assert adapter.completion_tokens == 50
+    assert kwargs["max_completion_tokens"] == 4096
 
     assert kwargs["response_format"]["json_schema"]["schema"] == (
         SampleOutput.model_json_schema()
@@ -212,3 +222,49 @@ def test_non_retryable_status_error(status_code):
 
     assert request.call_count == 1
     sleep.assert_not_called()
+
+
+def test_request_budget_exhaustion():
+
+    client = make_model_client('{"value": 42}')
+
+    adapter = GroqAdapter(
+        client,
+        "test-model",
+        max_requests=1,
+    )
+
+    kwargs = {
+        "system_prompt": "Return an integer.",
+        "user_prompt": "Return 42.",
+        "schema": SampleOutput,
+    }
+
+    adapter.generate(**kwargs)
+
+    with pytest.raises(LLMRequestError):
+        adapter.generate(**kwargs)
+
+    assert client.chat.completions.create.call_count == 1
+
+
+def test_deadline_exhaustion():
+
+    client = make_model_client('{"value": 42}')
+
+    adapter = GroqAdapter(client, "test-model")
+
+    # Simulate an expired deadline.
+    adapter._deadline = 0
+
+    with pytest.raises(
+        LLMRequestError,
+        match="time budget exhausted",
+    ):
+        adapter.generate(
+            system_prompt="Return an integer.",
+            user_prompt="Return 42.",
+            schema=SampleOutput,
+        )
+
+    client.chat.completions.create.assert_not_called()

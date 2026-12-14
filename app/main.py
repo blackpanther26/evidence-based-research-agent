@@ -1,3 +1,6 @@
+
+import logging
+
 from pathlib import Path
 
 from app.config import load_settings
@@ -13,6 +16,13 @@ from app.research import run_research
 
 
 def main():
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     directory = (
         Path(__file__).resolve().parent.parent
@@ -103,6 +113,14 @@ def main():
             print("- Model-reported:", limitation)
 
     print("- Semantic support has not yet been verified.")
+
+    print("\nReported token usage:")
+    print("Input tokens:", llm.prompt_tokens)
+    print("Completion tokens:", llm.completion_tokens)
+    print(
+        "Total tokens:",
+        llm.prompt_tokens + llm.completion_tokens,
+    )
 
 
 if __name__ == "__main__":
