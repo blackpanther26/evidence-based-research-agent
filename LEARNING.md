@@ -84,5 +84,35 @@
 - Deferred native tool calling and unnecessary context-management abstractions.
 - Deferred structured-generation recovery while preserving existing transport retries.
 
+## Day 6 — December 15, 2026
+
+### Concepts covered
+- Verification gates and deterministic versus semantic validation.
+- Acceptance criteria, guardrails and defense in depth.
+- Direct and indirect prompt injection, jailbreaks and trust boundaries.
+- Semantic support, contradiction, insufficient evidence and relevance.
+- Batched LLM verification and response correspondence validation.
+- Centralized acceptance policies and derived state.
+- Fail-closed execution and error propagation.
+- Provider rate limits (RPM and TPM) and completion-token budgets.
+- Retry-After handling, bounded regeneration and callback functions.
+
+### Practical implementation
+- Implemented batched semantic verification with strict response contracts.
+- Integrated citation validity, semantic support and relevance into claim acceptance.
+- Updated research statuses and CLI reporting.
+- Hardened report generation and verification prompts.
+- Added semantic verification, adversarial and integration tests.
+- Made completion-token limits configurable.
+- Implemented live-test pacing.
+- Added bounded recovery for HTTP 429 and json_validate_failed errors.
+- Enforced request and deadline budgets before retry waiting.
+
+### Engineering decisions
+- Retained separate deterministic and probabilistic verification stages.
+- Used one batched semantic verification request per report.
+- Preserved strict validation without repairing malformed model output.
+- Retained the fixed modular research workflow.
+
 ### Next action
-Day 6 — Verification Gates and Guardrails. Implement semantic claim verification and adversarial checks.
+Day 7 — Formal AI evaluation, retrieval quality and evidence coverage.

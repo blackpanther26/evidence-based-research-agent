@@ -2,7 +2,7 @@
 
 ## Objective
 
-Build an evidence-grounded research agent that produces structured reports with traceable citations and explicit uncertainty.
+Build an evidence-grounded research agent that produces structured reports with traceable citations, semantic verification and explicit uncertainty.
 
 ## Deadline
 
@@ -10,7 +10,7 @@ December 15, 2026 — Day 10.
 
 ## Current Progress
 
-Day 5 — Working multi-source research prototype with request limits, token tracking, cooperative deadlines and basic logging.
+Day 6 — Working evidence-grounded research pipeline with deterministic citation verification, batched semantic verification, bounded recovery and explicit claim acceptance.
 
 ## Completed
 
@@ -21,44 +21,54 @@ Day 5 — Working multi-source research prototype with request limits, token tra
 - [x] Research planning and deduplicated multi-query evidence collection.
 - [x] Atomic-claim generation, explicit limitations and abstention.
 - [x] Exact source ID and quotation verification.
+- [x] Batched semantic support and relevance verification.
+- [x] Centralized claim acceptance policy and derived research statuses.
 - [x] End-to-end research orchestration and CLI.
-- [x] Bounded transport retries and API request limits.
-- [x] Completion-token limits and token usage tracking.
-- [x] Cooperative execution deadline and dynamic request timeouts.
-- [x] Generation-stage, retry and latency logging.
-- [x] Offline regression and opt-in live LLM tests.
+- [x] Prompt hardening and untrusted-data boundaries.
+- [x] Bounded retries, request limits and configurable completion-token limits.
+- [x] Cooperative deadlines and dynamic request timeouts.
+- [x] HTTP 429 and structured-generation failure recovery.
+- [x] Token usage, generation-stage and latency logging.
+- [x] Offline regression, live adversarial tests and evaluation pacing.
 
 ## Architecture Decisions
 
 - Flat modular Python architecture with a fixed research workflow.
 - StructuredLLM protocol and reusable GroqAdapter.
 - Strict structured outputs and local Pydantic validation.
-- Two attempts per logical generation, one-second retry delay and SDK retries disabled.
-- Fresh adapter per research run, with a maximum of six API attempts including retries.
-- Maximum 4,096 completion tokens per request.
-- Cooperative 90-second execution budget with request timeouts capped at 30 seconds.
+- Two attempts per logical generation, with SDK retries disabled.
+- Provider-aware retry delays and budget checks before retry waiting.
+- Fresh adapter per research run, with at most six API attempts.
+- Configurable completion-token limit, defaulting to 4,096.
+- Cooperative 90-second execution budget and request timeouts capped at 30 seconds.
 - Immutable Document and Chunk records with deterministic SHA-256 identifiers.
 - 400-character chunks, 60-character overlap and BM25 retrieval.
 - 1–3 research queries, top three results per query and at most nine unique chunks.
 - Up to eight draft claims, 1–3 references per claim and three model-reported limitations.
-- Independent citation verification; invalid references cause claim rejection.
+- Separate deterministic citation verification and batched LLM-based semantic verification.
+- Claims accepted only when citation-valid, semantically supported and relevant.
+- Fail-closed execution when verification cannot complete.
 - Native tool calling deferred because the current workflow does not require it.
 - [Architecture board](https://app.excalidraw.com/s/VzgxSvxpxp/5xRohjAP7I8)
 
 ## Known Limitations
 
 - Lexical retrieval, planner drift and chunk boundaries can affect evidence quality.
-- Semantic support, relevance and atomicity are not independently verified.
+- Semantic judgments are probabilistic and susceptible to correlated model errors.
+- Source accuracy, atomicity, model-reported limitations and corpus-wide contradictions are not independently verified.
+- Prompt hardening does not guarantee injection resistance.
 - No strict cumulative token budget or comprehensive input-size limits.
-- Cooperative deadline does not guarantee hard wall-clock cancellation.
+- Cooperative deadlines do not guarantee hard wall-clock cancellation.
 - Failed requests may consume unreported tokens.
-- Comprehensive error handling and formal AI evaluation remain pending.
+- Provider rate limits can still cause execution failures.
+- Formal AI evaluation and CLI output regression testing remain pending.
 - No backend API, browser UI, CI or deployment.
 
-## Next Milestone — Day 6
+## Next Milestone — Day 7
 
-- Study Verification Gates and Guardrails.
-- Implement semantic verification separately from citation verification.
-- Introduce explicit semantic support verdicts.
-- Test unsupported claims, misleading evidence and prompt injection.
-- Preserve abstention, execution limits and regression coverage.
+- Build a representative labelled evaluation dataset.
+- Evaluate retrieval recall, citation integrity, semantic support precision and answer coverage.
+- Evaluate conflicting evidence, partial support and adversarial cases.
+- Establish a baseline before modifying chunking or retrieval.
+- Improve retrieval and verification based on measured failures.
+- Track quality, latency and token consumption.
