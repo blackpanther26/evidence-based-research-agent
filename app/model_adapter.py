@@ -1,6 +1,6 @@
 
 import time
-
+import math
 import logging
 
 logger = logging.getLogger(__name__)
@@ -10,6 +10,8 @@ from typing import Protocol, TypeVar
 from groq import Groq, APIConnectionError, APIStatusError
 
 from pydantic import BaseModel, ValidationError
+
+T = TypeVar("T", bound=BaseModel)
 
 from app.config import Settings
 
@@ -31,33 +33,92 @@ class LLMRequestError(LLMError):
 class LLMResponseError(LLMError):
     pass
 
-def call_with_retry(request):
+def get_error_code(exc: APIStatusError) -> str | None:
+
+    body = exc.body
+
+    if not isinstance(body, dict):
+        return None
+
+    error = body.get("error", body)
+
+    if not isinstance(error, dict):
+        return None
+
+    code = error.get("code")
+
+    return code if isinstance(code, str) else None
+
+
+def get_retry_delay(
+    exc: APIStatusError,
+) -> float | None:
+
+    if exc.status_code == 429:
+
+        value = exc.response.headers.get("retry-after")
+
+        try:
+            delay = float(value)
+
+            if math.isfinite(delay) and delay >= 0:
+                return delay
+
+        except (TypeError, ValueError):
+            pass
+
+        return 15.0
+
+    if (
+        exc.status_code == 400
+        and get_error_code(exc) == "json_validate_failed"
+    ):
+        return RETRY_DELAY
+
+    if exc.status_code in RETRYABLE_STATUS_CODES:
+        return RETRY_DELAY
+
+    return None
+
+
+def call_with_retry(request, *, before_retry=None):
 
     for attempt in range(MAX_ATTEMPTS):
 
         try:
             return request()
 
-        except APIConnectionError:
+        except APIConnectionError as exc:
+
             if attempt == MAX_ATTEMPTS - 1:
                 raise
+
+            delay = RETRY_DELAY
+            failure = exc
 
         except APIStatusError as exc:
-            if exc.status_code not in RETRYABLE_STATUS_CODES:
-                raise
 
             if attempt == MAX_ATTEMPTS - 1:
                 raise
 
+            delay = get_retry_delay(exc)
+
+            if delay is None:
+                raise
+
+            failure = exc
+
+        if before_retry is not None:
+            before_retry(delay, failure)
+
         logger.warning(
-            "Attempt %d failed. Retrying.",
+            "Attempt %d failed (%s). Retrying in %.2fs.",
             attempt + 1,
+            type(failure).__name__,
+            delay,
         )
 
-        time.sleep(RETRY_DELAY)
-
-
-T = TypeVar("T", bound=BaseModel)
+        time.sleep(delay)
 
 
 class StructuredLLM(Protocol):
@@ -86,7 +147,7 @@ class GroqAdapter:
         model: str,
         temperature: float = 0.2,
         max_requests: int = 6,
-        max_completion_tokens: int = 6144,
+        max_completion_tokens: int = 4096,
     ):
         self._client = client
         self._model = model
@@ -105,6 +166,26 @@ class GroqAdapter:
         self._max_completion_tokens = max_completion_tokens
 
         self._deadline = time.monotonic() + 90.0
+
+    def _check_retry_budget(
+        self,
+        delay: float,
+        failure: Exception,
+    ) -> None:
+
+        if self._requests_made >= self._max_requests:
+
+            raise LLMRequestError(
+                "Research request budget exhausted"
+            ) from failure
+
+        remaining = self._deadline - time.monotonic()
+
+        if delay >= remaining:
+
+            raise LLMRequestError(
+                "Insufficient time budget for retry"
+            ) from failure
 
     def _request(self, **kwargs):
 
@@ -172,7 +253,8 @@ class GroqAdapter:
                             "schema": schema.model_json_schema(),
                         },
                     },
-                )
+                ),
+                before_retry=self._check_retry_budget,
             )
 
         except (APIConnectionError, APIStatusError) as exc:

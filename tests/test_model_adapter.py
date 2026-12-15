@@ -135,18 +135,26 @@ def test_adapter_wraps_request_failure():
     )
 
 
-def make_status_error(status_code: int):
+def make_status_error(
+    status_code: int,
+    *,
+    body=None,
+    headers=None,
+):
+
     response = httpx.Response(
         status_code,
+        headers=headers,
         request=httpx.Request(
-            "POST", "https://example.com"
+            "POST",
+            "https://example.com",
         ),
     )
 
     return APIStatusError(
         f"HTTP {status_code}",
         response=response,
-        body=None,
+        body=body,
     )
 
 def test_immediate_success():
@@ -209,7 +217,7 @@ def test_server_error_then_success():
 
 @pytest.mark.parametrize(
     "status_code",
-    [400, 401, 403, 404, 429]
+    [400, 401, 403, 404]
 )
 def test_non_retryable_status_error(status_code):
     error = make_status_error(status_code)
@@ -268,3 +276,188 @@ def test_deadline_exhaustion():
         )
 
     client.chat.completions.create.assert_not_called()
+
+
+def test_json_generation_failure_then_success():
+
+    error = make_status_error(
+        400,
+        body={
+            "error": {
+                "code": "json_validate_failed"
+            }
+        },
+    )
+
+    request = Mock(
+        side_effect=[error, "Success"]
+    )
+
+    with patch("app.model_adapter.time.sleep") as sleep:
+
+        result = call_with_retry(request)
+
+    assert result == "Success"
+    assert request.call_count == 2
+    sleep.assert_called_once_with(1.0)
+
+
+def test_rate_limit_then_success():
+
+    error = make_status_error(
+        429,
+        headers={"Retry-After": "10.875"},
+    )
+
+    request = Mock(
+        side_effect=[error, "Success"]
+    )
+
+    with patch("app.model_adapter.time.sleep") as sleep:
+
+        result = call_with_retry(request)
+
+    assert result == "Success"
+    assert request.call_count == 2
+    sleep.assert_called_once_with(10.875)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Retry-After": "invalid"},
+        {"Retry-After": "-5"},
+        {"Retry-After": "nan"},
+        {"Retry-After": "inf"},
+    ],
+)
+def test_invalid_retry_after(headers):
+
+    error = make_status_error(
+        429,
+        headers=headers,
+    )
+
+    request = Mock(
+        side_effect=[error, "Success"]
+    )
+
+    with patch("app.model_adapter.time.sleep") as sleep:
+
+        result = call_with_retry(request)
+
+    assert result == "Success"
+    sleep.assert_called_once_with(15.0)
+
+
+@pytest.mark.parametrize(
+    "status_code,body",
+    [
+        (429, None),
+        (
+            400,
+            {
+                "error": {
+                    "code": "json_validate_failed"
+                }
+            },
+        ),
+    ],
+)
+def test_recoverable_error_exhaustion(
+    status_code,
+    body,
+):
+
+    error = make_status_error(
+        status_code,
+        body=body,
+    )
+
+    request = Mock(side_effect=error)
+
+    with patch("app.model_adapter.time.sleep") as sleep:
+
+        with pytest.raises(APIStatusError):
+            call_with_retry(request)
+
+    assert request.call_count == 2
+    sleep.assert_called_once()
+
+
+def test_retry_exceeds_deadline():
+
+    client = Mock()
+
+    error = make_status_error(
+        429,
+        headers={"Retry-After": "30"},
+    )
+
+    client.chat.completions.create.side_effect = error
+
+    adapter = GroqAdapter(client, "test-model")
+
+    adapter._deadline = 110.0
+
+    with patch(
+        "app.model_adapter.time.monotonic",
+        return_value=100.0,
+    ), patch(
+        "app.model_adapter.time.sleep"
+    ) as sleep:
+
+        with pytest.raises(
+            LLMRequestError,
+            match="Insufficient time budget",
+        ) as exc:
+
+            adapter.generate(
+                system_prompt="Return an integer.",
+                user_prompt="Return 42.",
+                schema=SampleOutput,
+            )
+
+    assert exc.value.__cause__ is error
+
+    assert client.chat.completions.create.call_count == 1
+
+    sleep.assert_not_called()
+
+
+def test_retry_exceeds_request_budget():
+
+    client = Mock()
+
+    error = make_status_error(
+        429,
+        headers={"Retry-After": "6"},
+    )
+
+    client.chat.completions.create.side_effect = error
+
+    adapter = GroqAdapter(
+        client,
+        "test-model",
+        max_requests=1,
+    )
+
+    with patch("app.model_adapter.time.sleep") as sleep:
+
+        with pytest.raises(
+            LLMRequestError,
+            match="request budget exhausted",
+        ) as exc:
+
+            adapter.generate(
+                system_prompt="Return an integer.",
+                user_prompt="Return 42.",
+                schema=SampleOutput,
+            )
+
+    assert exc.value.__cause__ is error
+
+    assert client.chat.completions.create.call_count == 1
+
+    sleep.assert_not_called()

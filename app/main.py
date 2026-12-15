@@ -88,7 +88,7 @@ def main():
     if not result.accepted_claims:
         print("- No claims passed all verification checks.")
 
-    for claim in result.citation_valid_claims:
+    for claim in result.accepted_claims:
 
         print("\n-", claim.statement)
 
@@ -143,7 +143,7 @@ def main():
         "- Source accuracy and corpus-wide contradictions "
         "are not independently verified."
     )
-    
+
     print("\nReported token usage:")
     print("Input tokens:", llm.prompt_tokens)
     print("Completion tokens:", llm.completion_tokens)
