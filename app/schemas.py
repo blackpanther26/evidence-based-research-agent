@@ -282,3 +282,76 @@ class ReportDraft(BaseModel):
             )
 
         return self
+
+
+class SemanticAssessment(BaseModel):
+
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+        frozen=True,
+    )
+
+    claim_index: int
+
+    status: Literal[
+        "supported",
+        "contradicted",
+        "insufficient_evidence",
+    ]
+
+    relevant: bool
+    reason: str
+
+    @field_validator("claim_index")
+    @classmethod
+    def validate_index(cls, value: int) -> int:
+
+        if not 0 <= value < 8:
+            raise ValueError("Invalid claim index")
+
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+
+        if not value.strip():
+            raise ValueError("Reason must not be blank")
+
+        if len(value) > 500:
+            raise ValueError("Reason exceeds maximum length")
+
+        return value
+
+
+class SemanticVerificationResponse(BaseModel):
+
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+    )
+
+    verdicts: list[SemanticAssessment]
+
+    @field_validator("verdicts")
+    @classmethod
+    def validate_verdicts(
+        cls,
+        value: list[SemanticAssessment],
+    ) -> list[SemanticAssessment]:
+
+        if not 1 <= len(value) <= 8:
+            raise ValueError(
+                "Expected 1 to 8 semantic verdicts"
+            )
+
+        indices = [
+            verdict.claim_index
+            for verdict in value
+        ]
+
+        if len(indices) != len(set(indices)):
+            raise ValueError("Duplicate claim indices")
+
+        return value

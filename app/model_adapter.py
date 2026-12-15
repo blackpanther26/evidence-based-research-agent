@@ -86,6 +86,7 @@ class GroqAdapter:
         model: str,
         temperature: float = 0.2,
         max_requests: int = 6,
+        max_completion_tokens: int = 6144,
     ):
         self._client = client
         self._model = model
@@ -96,6 +97,13 @@ class GroqAdapter:
 
         self.prompt_tokens = 0
         self.completion_tokens = 0
+
+        if max_completion_tokens <= 0:
+            raise ValueError(
+                "Completion token limit must be positive"
+            )
+        self._max_completion_tokens = max_completion_tokens
+
         self._deadline = time.monotonic() + 90.0
 
     def _request(self, **kwargs):
@@ -139,7 +147,7 @@ class GroqAdapter:
     ) -> T:
 
         logger.info("Generating %s", schema.__name__)
-        
+
         try:
             response = call_with_retry(
                 lambda: self._request(
@@ -155,7 +163,7 @@ class GroqAdapter:
                         },
                     ],
                     temperature=self._temperature,
-                    max_completion_tokens=4096, # provisional
+                    max_completion_tokens=self._max_completion_tokens,
                     response_format={
                         "type": "json_schema",
                         "json_schema": {

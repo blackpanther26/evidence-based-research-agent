@@ -83,7 +83,10 @@ def main():
 
     print("\nRetrieved chunks:", len(result.evidence.chunks))
 
-    print("\nCitation-valid claims (semantic support unchecked):")
+    print("\nAccepted claims (LLM-assessed support):")
+
+    if not result.accepted_claims:
+        print("- No claims passed all verification checks.")
 
     for claim in result.citation_valid_claims:
 
@@ -96,12 +99,31 @@ def main():
 
     print("\nRejected claims:")
 
+    assessments_by_index = {
+        assessment.claim_index: assessment
+        for assessment in result.semantic_assessments
+    }
+
     for verdict in result.rejected_claims:
 
         print("-", verdict.claim.statement)
 
         for issue in verdict.issues:
             print(" ", issue.source_id, issue.reason)
+
+        assessment = assessments_by_index.get(
+            verdict.claim_index
+        )
+
+        if assessment is not None:
+
+            print("  Semantic status:", assessment.status)
+            print("  Relevant:", assessment.relevant)
+            print("  Model assessment:", assessment.reason)
+
+        elif verdict.citation_valid:
+
+            print("  Semantic assessment unavailable")
 
     print("\nLimitations:")
 
@@ -112,8 +134,16 @@ def main():
         for limitation in result.draft.limitations:
             print("- Model-reported:", limitation)
 
-    print("- Semantic support has not yet been verified.")
+    print(
+        "- Semantic assessments are model-generated "
+        "and may be incorrect."
+    )
 
+    print(
+        "- Source accuracy and corpus-wide contradictions "
+        "are not independently verified."
+    )
+    
     print("\nReported token usage:")
     print("Input tokens:", llm.prompt_tokens)
     print("Completion tokens:", llm.completion_tokens)

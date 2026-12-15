@@ -5,10 +5,12 @@ from app.schemas import (
     ResearchPlan,
     ReportDraft,
     AtomicClaim,
+    SemanticAssessment,
 )
 from app.model_adapter import StructuredLLM
 from app.retriever import BM25Retriever
 from app.planner import create_plan
+from app.semantic_verifier import verify_semantics
 from app.evidence import (
     EvidenceCollection,
     collect_evidence,
@@ -24,8 +26,9 @@ ResearchStatus = Literal[
     "no_evidence",
     "insufficient_evidence",
     "citations_rejected",
-    "partial_citations",
-    "citations_passed",
+    "semantic_rejected",
+    "partial_support",
+    "supported",
 ]
 
 
@@ -37,7 +40,7 @@ class ResearchResult:
     evidence: EvidenceCollection
     draft: ReportDraft | None
     verdicts: list[ClaimVerdict]
-    status: ResearchStatus
+    semantic_assessments: list[SemanticAssessment]
 
     @property
     def citation_valid_claims(self) -> list[AtomicClaim]:
@@ -49,13 +52,65 @@ class ResearchResult:
         ]
 
     @property
+    def accepted_claim_indices(self) -> set[int]:
+
+        supported_indices = {
+            assessment.claim_index
+            for assessment in self.semantic_assessments
+            if assessment.status == "supported"
+            and assessment.relevant
+        }
+
+        return {
+            verdict.claim_index
+            for verdict in self.verdicts
+            if verdict.citation_valid
+            and verdict.claim_index in supported_indices
+        }
+
+    @property
+    def accepted_claims(self) -> list[AtomicClaim]:
+
+        accepted = self.accepted_claim_indices
+
+        return [
+            verdict.claim
+            for verdict in self.verdicts
+            if verdict.claim_index in accepted
+        ]
+
+    @property
     def rejected_claims(self) -> list[ClaimVerdict]:
+
+        accepted = self.accepted_claim_indices
 
         return [
             verdict
             for verdict in self.verdicts
-            if not verdict.citation_valid
+            if verdict.claim_index not in accepted
         ]
+
+    @property
+    def status(self) -> ResearchStatus:
+
+        if self.draft is None:
+            return "no_evidence"
+
+        if not self.draft.claims:
+            return "insufficient_evidence"
+
+        if not self.citation_valid_claims:
+            return "citations_rejected"
+
+        accepted_count = len(self.accepted_claim_indices)
+
+        if accepted_count == 0:
+            return "semantic_rejected"
+
+        if accepted_count == len(self.verdicts):
+            return "supported"
+
+        return "partial_support"
 
 
 def run_research(
@@ -81,7 +136,7 @@ def run_research(
             evidence=evidence,
             draft=None,
             verdicts=[],
-            status="no_evidence",
+            semantic_assessments=[],
         )
 
     draft = generate_report(
@@ -95,24 +150,12 @@ def run_research(
         evidence,
     )
 
-    valid_count = sum(
-        verdict.citation_valid
-        for verdict in verdicts
+    semantic_assessments = verify_semantics(
+        question,
+        verdicts,
+        evidence,
+        llm,
     )
-
-    status: ResearchStatus
-
-    if not draft.claims:
-        status = "insufficient_evidence"
-
-    elif valid_count == 0:
-        status = "citations_rejected"
-
-    elif valid_count == len(verdicts):
-        status = "citations_passed"
-
-    else:
-        status = "partial_citations"
 
     return ResearchResult(
         question=question,
@@ -120,5 +163,5 @@ def run_research(
         evidence=evidence,
         draft=draft,
         verdicts=verdicts,
-        status=status,
+        semantic_assessments=semantic_assessments,
     )
